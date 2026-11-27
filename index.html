@@ -1,139 +1,786 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 🎮 TODO: เปลี่ยนชื่อเกมของทีมตรงนี้ -->
-  <title>crab game</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #0b1d3a;
-      color: #fff;
-      font-family: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      min-height: 100vh;
-      padding: 12px;
-      touch-action: none; /* กันหน้าจอเลื่อนตอนลากนิ้วบนมือถือ */
-    }
-    h1 { font-size: 1.6rem; margin: 8px 0; color: #ffb020; }
-    #hud { display: flex; gap: 24px; font-size: 1.2rem; margin-bottom: 8px; }
-    canvas {
-      background: linear-gradient(#1e5fa8, #0e3a6e);
-      border: 3px solid #ffb020;
-      border-radius: 12px;
-      width: 100%;
-      max-width: 480px;
-      aspect-ratio: 3 / 4;
-    }
-    #help { margin-top: 8px; opacity: 0.8; font-size: 0.95rem; text-align: center; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAVE BANGSEAN</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#073b50;color:white;
+ font-family:Tahoma,sans-serif;text-align:center
+}
+h1{color:#ffe69a}
+button{
+ border:0;border-radius:12px;padding:12px 20px;
+ margin:6px;background:#ffe69a;color:#174b50;
+ font-size:17px;font-weight:bold;cursor:pointer
+}
+input{
+ padding:12px;border-radius:10px;border:0;
+ font-size:17px;width:230px
+}
+.panel{
+ background:#087e91;padding:18px;
+ border-radius:16px;margin:12px auto;max-width:650px
+}
+#start{padding:15px;min-height:100vh}
+#game{display:none;padding:10px}
+canvas{
+ width:min(96vw,900px);height:auto;
+ border:4px solid #fff0bc;border-radius:15px;
+ touch-action:none
+}
+.stats{
+ display:flex;justify-content:center;
+ gap:10px;flex-wrap:wrap;margin:12px
+}
+.stat{background:#14566b;padding:10px;border-radius:10px}
+#controls button{width:60px;height:50px;padding:4px}
+#result{display:none}
+table{width:100%;border-collapse:collapse;background:#14566b}
+td,th{padding:9px;border-bottom:1px solid #39798a}
+th{color:#ffe69a}
+.scroll{overflow-x:auto}
+</style>
 </head>
 <body>
-  <!-- 🎮 TODO: เปลี่ยนชื่อเกมของทีมตรงนี้ด้วย -->
-  <h1>My Vibe Game</h1>
-  <div id="hud">
-    <span>⭐ คะแนน: <b id="score">0</b></span>
+
+<div id="start">
+ <h1>🐢 SAVE BANGSEAN 🌊</h1>
+ <h2>ภารกิจพิทักษ์ไข่เต่าทะเล</h2>
+ <p>ปกป้องไข่เต่าทะเลทั้ง 5 ฟองให้ปลอดภัย!</p>
+
+ <div class="panel">
+  <h3>ชื่อผู้เล่น</h3>
+  <input id="playerName" maxlength="20" placeholder="กรอกชื่อผู้เล่น">
+  <h3>เลือกตัวละคร</h3>
+  <button onclick="choose('girl')">🌸 น่ารัก</button>
+  <button onclick="choose('boy')">😎 หล่อ เท่</button>
+  <p id="selected">กรุณาเลือกตัวละคร</p>
+  <button onclick="startGame()">เริ่มเกม 🎮</button>
+ </div>
+
+ <div class="panel">
+  <h2>🏆 ตารางคะแนน</h2>
+  <div id="startRanking"></div>
+ </div>
+
+ <div class="panel">
+  <h2>📜 ประวัติการเล่น</h2>
+  <div id="startHistory"></div>
+ </div>
+</div>
+
+<div id="game">
+ <h1>🐢 SAVE BANGSEAN</h1>
+
+ <div class="stats">
+  <div class="stat">🥚 ไข่เหลือ: <b id="eggs">5</b>/5</div>
+  <div class="stat">⭐ คะแนน: <b id="score">0</b></div>
+  <div class="stat">⏱️ เวลา: <b id="time">120</b></div>
+ </div>
+
+ <canvas id="canvas" width="900" height="600"></canvas>
+ <p id="message">ปกป้องไข่เต่าทะเล!</p>
+
+ <div id="controls">
+  <div><button data-key="ArrowUp">⬆️</button></div>
+  <div>
+   <button data-key="ArrowLeft">⬅️</button>
+   <button data-key="ArrowDown">⬇️</button>
+   <button data-key="ArrowRight">➡️</button>
   </div>
-  <canvas id="game" width="480" height="640"></canvas>
-  <p id="help">ใช้ปุ่มลูกศร ← ↑ → ↓ หรือ ลากนิ้วบนจอ เพื่อเก็บดาว</p>
+ </div>
 
-  <script>
-    // =========================================================
-    // 1) ตั้งค่าเกม  (ลองแก้ตัวเลขตรงนี้ด้วยมือดูได้เลย!)
-    // =========================================================
-    const PLAYER_SPEED = 5;     // ความเร็วผู้เล่น
-    const STAR_COUNT   = 3;     // จำนวนดาวบนจอพร้อมกัน
-    const PLAYER_EMOJI = "🦀";  // ตัวละครผู้เล่น
-    const STAR_EMOJI   = "⭐";  // ของที่ต้องเก็บ
+ <p>ใช้ WASD หรือปุ่มลูกศรเพื่อเดิน</p>
 
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-    const scoreEl = document.getElementById("score");
+ <div id="result" class="panel">
+  <h2 id="resultTitle"></h2>
+  <h3 id="resultText"></h3>
+  <p id="finalScore"></p>
+  <button onclick="backToMenu()">กลับหน้าหลัก</button>
+  <button onclick="playAgain()">เล่นอีกครั้ง</button>
+ </div>
+</div>
 
-    // =========================================================
-    // 2) ข้อมูลในเกม (state)
-    // =========================================================
-    let score = 0;
-    const player = { x: 240, y: 560, size: 48 };
-    let stars = [];
-    const keys = {};
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
 
-    function randomStar() {
-      return {
-        x: 30 + Math.random() * (canvas.width - 60),
-        y: 30 + Math.random() * (canvas.height - 160),
-        size: 36,
-      };
-    }
-    for (let i = 0; i < STAR_COUNT; i++) stars.push(randomStar());
+const nest={x:450,y:310};
+const GAME_DURATION=120;
 
-    // =========================================================
-    // 3) การควบคุม: คีย์บอร์ด + นิ้ว/เมาส์
-    // =========================================================
-    window.addEventListener("keydown", (e) => { keys[e.key] = true; });
-    window.addEventListener("keyup",   (e) => { keys[e.key] = false; });
+let player,character="",playerName="";
+let score=0,damaged=0,seconds=0;
+let enemies=[],trash=[],seaweed=[],babies=[];
+let running=false,saved=false;
+let turtleStage=0,turtleTime=0;
+let spawnTime=0,lastTime=0;
+let animationId=null,hatchId=null;
+let keys={};
 
-    function moveToPointer(e) {
-      const rect = canvas.getBoundingClientRect();
-      player.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-      player.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    }
-    canvas.addEventListener("pointerdown", moveToPointer);
-    canvas.addEventListener("pointermove", (e) => { if (e.buttons) moveToPointer(e); });
+// --------------------
+// ประวัติการเล่น
+// --------------------
 
-    // =========================================================
-    // 4) อัปเดตเกมทุกเฟรม
-    // =========================================================
-    function update() {
-      if (keys["ArrowLeft"])  player.x -= PLAYER_SPEED;
-      if (keys["ArrowRight"]) player.x += PLAYER_SPEED;
-      if (keys["ArrowUp"])    player.y -= PLAYER_SPEED;
-      if (keys["ArrowDown"])  player.y += PLAYER_SPEED;
+function getHistory(){
+ try{
+  return JSON.parse(
+   localStorage.getItem("saveBangseanHistory")||"[]"
+  );
+ }catch(e){return []}
+}
 
-      // ไม่ให้ผู้เล่นหลุดขอบจอ
-      player.x = Math.max(24, Math.min(canvas.width - 24, player.x));
-      player.y = Math.max(24, Math.min(canvas.height - 24, player.y));
+function saveHistory(data){
+ const history=getHistory();
+ history.push(data);
+ try{
+  localStorage.setItem(
+   "saveBangseanHistory",JSON.stringify(history)
+  );
+ }catch(e){
+  alert("ไม่สามารถบันทึกประวัติได้");
+ }
+}
 
-      // ชนดาว = ได้คะแนน แล้วสุ่มดาวใหม่
-      stars.forEach((s, i) => {
-        const dist = Math.hypot(player.x - s.x, player.y - s.y);
-        if (dist < (player.size + s.size) / 2) {
-          score += 1;
-          scoreEl.textContent = score;
-          stars[i] = randomStar();
-        }
-      });
-    }
+// --------------------
+// ตัวละคร
+// --------------------
 
-    // =========================================================
-    // 5) วาดทุกอย่างลงจอ
-    // =========================================================
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+function choose(type){
+ character=type;
+ document.getElementById("selected").textContent=
+ type==="girl"
+ ?"🌸 นักเรียนหญิง เสื้อ SAVE BANGSEAN"
+ :"😎 นักเรียนชาย เสื้อ SAVE BANGSEAN";
+}
 
-      stars.forEach((s) => {
-        ctx.font = s.size + "px serif";
-        ctx.fillText(STAR_EMOJI, s.x, s.y);
-      });
+// --------------------
+// เริ่มเกม
+// --------------------
 
-      ctx.font = player.size + "px serif";
-      ctx.fillText(PLAYER_EMOJI, player.x, player.y);
-    }
+function startGame(){
+ playerName=document.getElementById("playerName").value.trim();
 
-    // =========================================================
-    // 6) Game loop: update → draw → วนซ้ำ ~60 ครั้ง/วินาที
-    // =========================================================
-    function loop() {
-      update();
-      draw();
-      requestAnimationFrame(loop);
-    }
-    loop();
-  </script>
+ if(!playerName){
+  alert("กรุณากรอกชื่อผู้เล่น");
+  return;
+ }
+ if(!character){
+  alert("กรุณาเลือกตัวละคร");
+  return;
+ }
+
+ cancelAnimationFrame(animationId);
+ cancelAnimationFrame(hatchId);
+
+ document.getElementById("start").style.display="none";
+ document.getElementById("game").style.display="block";
+ document.getElementById("result").style.display="none";
+
+ player={x:450,y:480,speed:4.2};
+ score=0;
+ damaged=0;
+ seconds=0;
+
+ enemies=[];
+ trash=[];
+ seaweed=[];
+ babies=[];
+
+ turtleStage=0;
+ turtleTime=0;
+ spawnTime=0;
+ lastTime=0;
+
+ running=true;
+ saved=false;
+ keys={};
+
+ document.getElementById("message").textContent=
+ "เต่าทะเลกำลังขึ้นมาวางไข่!";
+
+ updateStats();
+ animationId=requestAnimationFrame(loop);
+}
+
+// --------------------
+// ฉากชายหาด
+// --------------------
+
+function drawBackground(){
+ ctx.fillStyle="#42b9d4";
+ ctx.fillRect(0,0,900,150);
+
+ ctx.strokeStyle="#e5ffff";
+ ctx.lineWidth=3;
+
+ for(let i=0;i<7;i++){
+  ctx.beginPath();
+  for(let x=0;x<=900;x+=10){
+   let y=25+i*20+Math.sin(x/35+i+seconds)*5;
+   if(x===0)ctx.moveTo(x,y);
+   else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+ }
+
+ ctx.fillStyle="#f4d99c";
+ ctx.fillRect(0,150,900,450);
+ ctx.fillStyle="#e4c27f";
+ ctx.fillRect(0,150,900,15);
+
+ drawPalm(65,230);
+ drawPalm(825,230);
+}
+
+function drawPalm(x,y){
+ ctx.strokeStyle="#84542e";
+ ctx.lineWidth=13;
+ ctx.beginPath();
+ ctx.moveTo(x,y+60);
+ ctx.lineTo(x-8,y);
+ ctx.stroke();
+
+ ctx.strokeStyle="#298c55";
+ ctx.lineWidth=9;
+
+ for(let i=0;i<5;i++){
+  ctx.beginPath();
+  ctx.moveTo(x-8,y);
+  ctx.quadraticCurveTo(
+   x+(i-2)*40,y-65,x+(i-2)*55,y-35
+  );
+  ctx.stroke();
+ }
+}
+
+// --------------------
+// รังไข่ 5 ฟอง
+// --------------------
+
+function drawNest(){
+ ctx.fillStyle="#b98b51";
+ ctx.beginPath();
+ ctx.ellipse(450,310,75,42,0,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.fillStyle="#65452d";
+ ctx.beginPath();
+ ctx.ellipse(450,310,53,30,0,0,Math.PI*2);
+ ctx.fill();
+
+ const positions=[
+  [-25,-10],[0,-13],[25,-10],[-13,12],[13,12]
+ ];
+
+ for(let i=0;i<5-damaged;i++){
+  ctx.fillStyle="#fff3d2";
+  ctx.beginPath();
+  ctx.arc(
+   450+positions[i][0],
+   310+positions[i][1],
+   10,0,Math.PI*2
+  );
+  ctx.fill();
+ }
+
+ ctx.fillStyle="#65452d";
+ ctx.font="bold 17px Tahoma";
+ ctx.textAlign="center";
+ ctx.fillText("รังไข่เต่าทะเล",450,375);
+}
+
+// --------------------
+// เต่าทะเล
+// --------------------
+
+function drawTurtle(){
+ if(turtleStage===3)return;
+
+ let y=145;
+ if(turtleStage===1)y=170;
+ if(turtleStage===2)y=255;
+
+ ctx.font="55px Arial";
+ ctx.textAlign="center";
+ ctx.fillText("🐢",450,y);
+
+ if(turtleStage===2){
+  ctx.fillStyle="#68472c";
+  ctx.font="16px Tahoma";
+  ctx.fillText("กำลังขุดหลุมและวางไข่...",450,210);
+ }
+}
+
+// --------------------
+// ตัวละครผู้เล่น
+// --------------------
+
+function drawPlayer(){
+ ctx.textAlign="center";
+ ctx.font="39px Arial";
+
+ ctx.fillText(
+  character==="girl"?"👩🏻‍🎓":"👨🏻‍🎓",
+  player.x,player.y
+ );
+
+ ctx.fillStyle="#fff";
+ ctx.font="bold 11px Tahoma";
+ ctx.fillText("SAVE BANGSEAN",player.x,player.y+14);
+}
+
+// --------------------
+// สร้างสิ่งอันตราย
+// --------------------
+
+function createEnemy(){
+ const types=["🦅","🦀","🐦"];
+ const side=Math.floor(Math.random()*4);
+ let x,y;
+
+ if(side===0){x=0;y=150+Math.random()*400}
+ else if(side===1){x=900;y=150+Math.random()*400}
+ else if(side===2){x=Math.random()*900;y=150}
+ else{x=Math.random()*900;y=590}
+
+ enemies.push({
+  x,y,
+  type:types[Math.floor(Math.random()*types.length)],
+  speed:0.8+Math.random()*0.5
+ });
+}
+
+function createSeaweed(){
+ seaweed.push({
+  x:Math.random()*820+40,
+  y:160+Math.random()*420,
+  speed:1+Math.random()*0.5
+ });
+}
+
+function createTrash(){
+ trash.push({
+  x:Math.random()*820+40,
+  y:160+Math.random()*420,
+  type:["🧴","🥤","🛍️"][Math.floor(Math.random()*3)],
+  speed:0.8
+ });
+}
+
+// --------------------
+// การเคลื่อนที่
+// --------------------
+
+function distance(a,b){
+ return Math.hypot(a.x-b.x,a.y-b.y);
+}
+
+function moveTowardNest(obj,dt){
+ const dx=nest.x-obj.x;
+ const dy=nest.y-obj.y;
+ const d=Math.hypot(dx,dy)||1;
+ const step=obj.speed*dt/16.67;
+
+ obj.x+=dx/d*step;
+ obj.y+=dy/d*step;
+}
+
+// --------------------
+// ไข่เสียหาย
+// --------------------
+
+function damageEgg(){
+ if(!running||damaged>=5)return;
+
+ damaged++;
+ score-=100;
+ updateStats();
+
+ document.getElementById("message").textContent=
+ "⚠️ ไข่เต่าเสียหาย! -100 คะแนน";
+
+ if(damaged>=5){
+  endGame(false);
+ }
+}
+
+// --------------------
+// ข้อมูลหน้าจอ
+// --------------------
+
+function updateStats(){
+ document.getElementById("eggs").textContent=5-damaged;
+ document.getElementById("score").textContent=score;
+
+ document.getElementById("time").textContent=
+ Math.floor(Math.max(0,GAME_DURATION-seconds));
+}
+
+// --------------------
+// อัปเดตเกม
+// --------------------
+
+function update(dt){
+ if(!running)return;
+
+ seconds+=dt/1000;
+
+ if(seconds>=GAME_DURATION){
+  seconds=GAME_DURATION;
+  updateStats();
+  endGame(true);
+  return;
+ }
+
+ spawnTime+=dt;
+
+ if(spawnTime>2200){
+  createEnemy();
+  if(Math.random()>.45)createSeaweed();
+  if(Math.random()>.6)createTrash();
+  spawnTime=0;
+ }
+
+ // ผู้เล่นเคลื่อนที่
+ let dx=0,dy=0;
+
+ if(keys.ArrowUp||keys.w||keys.W)dy--;
+ if(keys.ArrowDown||keys.s||keys.S)dy++;
+ if(keys.ArrowLeft||keys.a||keys.A)dx--;
+ if(keys.ArrowRight||keys.d||keys.D)dx++;
+
+ if(dx||dy){
+  const d=Math.hypot(dx,dy);
+  player.x+=dx/d*player.speed*dt/16.67;
+  player.y+=dy/d*player.speed*dt/16.67;
+ }
+
+ player.x=Math.max(25,Math.min(875,player.x));
+ player.y=Math.max(180,Math.min(575,player.y));
+
+ // เหยี่ยว ปู นก
+ enemies=enemies.filter(e=>{
+  // ผู้เล่นป้องกันแล้วอันตรายหายไป
+  if(distance(player,e)<55){
+   document.getElementById("message").textContent=
+    "🛡️ ป้องกันสำเร็จ! อันตรายหายไปแล้ว";
+   return false;
+  }
+
+  moveTowardNest(e,dt);
+
+  if(distance(e,nest)<53){
+   damageEgg();
+   return false;
+  }
+
+  return running;
+ });
+
+ 
+
+ // สาหร่าย
+ seaweed=seaweed.filter(s=>{
+  // ผู้เล่นสัมผัสสาหร่ายแล้วหายไป
+  if(distance(player,s)<45){
+   document.getElementById("message").textContent=
+    "🛡️ ป้องกันสาหร่ายสำเร็จ!";
+   return false;
+  }
+
+  moveTowardNest(s,dt);
+
+  // สาหร่ายสัมผัสรัง ได้ 10 คะแนน
+  if(distance(s,nest)<53){
+   score+=10;
+   document.getElementById("message").textContent=
+    "🌿 สาหร่ายสัมผัสไข่เต่า +10 คะแนน!";
+   return false;
+  }
+
+  return running;
+ });
+
+ // ขยะ
+ trash=trash.filter(t=>{
+  // ผู้เล่นเก็บขยะแล้วหายไป
+  if(distance(player,t)<45){
+   document.getElementById("message").textContent=
+    "♻️ เก็บขยะสำเร็จ!";
+   return false;
+  }
+
+  moveTowardNest(t,dt);
+
+  if(distance(t,nest)<53){
+   damageEgg();
+   return false;
+  }
+
+  return running;
+ });
+
+ // เต่าทะเลขึ้นมาวางไข่
+ turtleTime+=dt/1000;
+
+ if(turtleStage===0&&turtleTime>2){
+  turtleStage=1;
+  turtleTime=0;
+ }
+ else if(turtleStage===1&&turtleTime>3){
+  turtleStage=2;
+  turtleTime=0;
+ }
+ else if(turtleStage===2&&turtleTime>4){
+  turtleStage=3;
+  document.getElementById("message").textContent=
+   "🐢 เต่าทะเลวางไข่เรียบร้อยแล้ว!";
+ }
+
+ updateStats();
+}
+
+// --------------------
+// วาดเกม
+// --------------------
+
+function draw(){
+ drawBackground();
+ drawTurtle();
+ drawNest();
+
+ ctx.textAlign="center";
+ ctx.font="30px Arial";
+
+ trash.forEach(t=>ctx.fillText(t.type,t.x,t.y));
+ seaweed.forEach(s=>ctx.fillText("🌿",s.x,s.y));
+
+ ctx.font="35px Arial";
+ enemies.forEach(e=>ctx.fillText(e.type,e.x,e.y));
+
+ drawPlayer();
+}
+
+// --------------------
+// เกมลูป
+// --------------------
+
+function loop(time){
+ if(!running)return;
+
+ const dt=Math.min(time-lastTime||16,40);
+ lastTime=time;
+
+ update(dt);
+ draw();
+
+ if(running){
+  animationId=requestAnimationFrame(loop);
+ }
+}
+
+// --------------------
+// จบเกมและบันทึก
+// --------------------
+
+function endGame(won){
+ if(saved)return;
+
+ running=false;
+ saved=true;
+
+ cancelAnimationFrame(animationId);
+
+ saveHistory({
+  name:playerName,
+  character:character,
+  score:score,
+  damaged:damaged,
+  remaining:5-damaged,
+  time:Math.floor(seconds),
+  date:new Date().toLocaleString("th-TH"),
+  result:won?"ชนะ":"แพ้"
+ });
+
+ if(won){
+  document.getElementById("message").textContent=
+   "🎉 ลูกเต่าทะเลกำลังฟัก!";
+  startHatching();
+ }else{
+  showResult(false);
+ }
+}
+
+// --------------------
+// ฉากลูกเต่าฟัก
+// --------------------
+
+function startHatching(){
+ draw();
+
+ babies=[
+  {x:410,y:310},
+  {x:430,y:310},
+  {x:450,y:310},
+  {x:470,y:310},
+  {x:490,y:310}
+ ];
+
+ let frame=0;
+
+ function animate(){
+  draw();
+
+  ctx.textAlign="center";
+  ctx.font="30px Arial";
+
+  // ลูกเต่าเดินลงทะเล
+  babies.forEach(b=>{
+   ctx.fillText("🐢",b.x,b.y);
+   b.y-=1.1;
+  });
+
+  frame++;
+
+  if(frame<170){
+   hatchId=requestAnimationFrame(animate);
+  }else{
+   showResult(true);
+  }
+ }
+
+ hatchId=requestAnimationFrame(animate);
+}
+
+// --------------------
+// ผลลัพธ์
+// --------------------
+
+function showResult(won){
+ document.getElementById("result").style.display="block";
+
+ document.getElementById("resultTitle").textContent=
+ won?"🏆 ภารกิจสำเร็จ!":"💔 ภารกิจไม่สำเร็จ";
+
+ document.getElementById("resultText").textContent=
+ won
+ ?"ลูกเต่าทะเลทั้ง 5 ตัวฟักออกมาและเดินลงทะเลอย่างปลอดภัย!"
+ :"ไข่เต่าทะเลเสียหายครบ 5 ฟองแล้ว";
+
+ document.getElementById("finalScore").textContent=
+ "ผู้เล่น: "+playerName+
+ " | คะแนน: "+score+
+ " | ไข่เสียหาย: "+damaged+"/5";
+}
+
+// --------------------
+// ตารางคะแนน
+// --------------------
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function renderTable(records){
+ if(!records.length)return "<p>ยังไม่มีประวัติการเล่น</p>";
+
+ return `
+ <div class="scroll">
+ <table>
+ <tr>
+ <th>อันดับ</th><th>ชื่อ</th>
+ <th>คะแนน</th><th>ไข่เสียหาย</th>
+ <th>ผล</th><th>เวลา</th>
+ </tr>
+ ${records.map((r,i)=>`
+ <tr>
+ <td>${i+1}</td>
+ <td>${escapeHTML(r.name)}</td>
+ <td>${r.score}</td>
+ <td>${r.damaged}/5</td>
+ <td>${r.result||"-"}</td>
+ <td>${r.time} วินาที</td>
+ </tr>`).join("")}
+ </table>
+ </div>`;
+}
+
+function refreshRecords(){
+ const history=getHistory();
+
+ const ranking=[...history].sort((a,b)=>b.score-a.score);
+
+ document.getElementById("startRanking").innerHTML=
+ renderTable(ranking);
+
+ document.getElementById("startHistory").innerHTML=
+ renderTable([...history].reverse());
+}
+
+function backToMenu(){
+ cancelAnimationFrame(animationId);
+ cancelAnimationFrame(hatchId);
+
+ running=false;
+
+ document.getElementById("game").style.display="none";
+ document.getElementById("start").style.display="block";
+
+ refreshRecords();
+}
+
+function playAgain(){
+ cancelAnimationFrame(hatchId);
+ document.getElementById("game").style.display="none";
+ document.getElementById("start").style.display="block";
+
+ refreshRecords();
+ startGame();
+}
+
+// --------------------
+// คีย์บอร์ด
+// --------------------
+
+window.addEventListener("keydown",e=>{
+ if([
+  "ArrowUp","ArrowDown",
+  "ArrowLeft","ArrowRight"," "
+ ].includes(e.key))e.preventDefault();
+
+ keys[e.key]=true;
+});
+
+window.addEventListener("keyup",e=>{
+ keys[e.key]=false;
+});
+
+// --------------------
+// ปุ่มมือถือ
+// --------------------
+
+document.querySelectorAll("[data-key]").forEach(btn=>{
+ const key=btn.dataset.key;
+
+ btn.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+ });
+
+ ["pointerup","pointerleave","pointercancel"].forEach(event=>{
+  btn.addEventListener(event,()=>{
+   keys[key]=false;
+  });
+ });
+});
+
+refreshRecords();
+</script>
 </body>
 </html>
